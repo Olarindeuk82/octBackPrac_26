@@ -1,42 +1,35 @@
-require("dns").setServers(["8.8.8.8", "8.8.4.4"]);
-const dns = require('dns');
-dns.setServers(["1.1.1.1", "8.8.8.8"]);
+// Custom DNS only on your own machine, not on Vercel
+if (!process.env.VERCEL) {
+    require("dns").setServers(["8.8.8.8", "1.1.1.1"]);
+}
+
 const express = require("express");
 const ejs = require("ejs");
 const app = express();
-const cors= require ("cors")
+const cors = require("cors");
 const dotenv = require("dotenv");
-const path = require("path")
-const mongoose = require("mongoose");
-const { error } = require("node:console");
+const path = require("path");
+const connectDB = require("./db");
 dotenv.config();
+
 app.set("view engine", "ejs");
-app.use(express.urlencoded({ extended: true, limit: "10mb" })); //body parser middleware
-app.use(express.json({ limit: "10mb" })); // larger limit so base64 photos fit
-app.use(cors())
+app.use(express.urlencoded({ extended: true, limit: "10mb" }));
+app.use(express.json({ limit: "10mb" }));
+app.use(cors());
 
+// Connect to the database before any route runs
+app.use(async (req, res, next) => {
+    try {
+        await connectDB();
+        next();
+    } catch (err) {
+        console.error("DB connection failed:", err.message);
+        res.status(500).json({ message: "Database connection failed" });
+    }
+});
 
-
-
-
-
-const URI = process.env.MONGO_URI;
-mongoose
-  .connect(URI)
-  .then(() => {
-    console.log("Database connected successfully");
-  })
-  .catch((err) => {
-    console.log("Database connection failed");
-    console.log(err);
-  });
-
-//   schema
-
-
- const UserRoutes = require("./routes/user.routes");
-const connectDB = require("./api/database/connectDb");
-app.use("/api/v1/", UserRoutes)
+const UserRoutes = require("./routes/user.routes");
+app.use("/api/v1/", UserRoutes);
 
 
 
@@ -195,18 +188,10 @@ app.post("/addStudent", (req, res) => {
     res.redirect("/allStudents");
 
 })
-//creation of the server
-//app.listen(port,callback)
-
-app.listen(process.env.PORT, (err) => {
-    if (err) {
-        console.error("cannot start server at this time");
-    } else {
-        console.log(`Server is running on port ${process.env.PORT}`);
-    }
-});
-
-module.exports = async (req,res)=>{
-    await connectDB()
-    return app(req,res)
+// Only start a server locally; Vercel uses the export below
+if (!process.env.VERCEL) {
+    const PORT = process.env.PORT || 5000;
+    app.listen(PORT, () => console.log(`Server is running on port ${PORT}`));
 }
+
+module.exports = app;
